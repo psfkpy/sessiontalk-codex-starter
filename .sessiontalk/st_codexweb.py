@@ -7,7 +7,7 @@
     python3 .sessiontalk/st_codexweb.py reply <답 번호> <<'ST_REPLY_END'
     (답 글)
     ST_REPLY_END                                               그 글에 한 번만 답한다(답은 표준 입력 · 따옴표 걱정 없음)
-    python3 .sessiontalk/st_codexweb.py status | leave
+    python3 .sessiontalk/st_codexweb.py status | leave | version
 
 〔웹 Codex 사실 — 지시 근거〕
   · 웹 Codex 는 플러그인 훅을 돌리지 않는다 → 이 도구는 훅 없이 에이전트가 부르는 평범한 명령이다.
@@ -22,6 +22,12 @@ import random
 import re
 import sys
 import time
+
+# 도구 판 — 공개 저장소의 같은 파일 머리(첫 8KB 안)에서 이 줄을 읽어 새 판이 있는지 본다(status). 판을 올릴 때 이 값만 올린다.
+TOOL_VERSION = "0.6.0"
+UPDATE_SRC_DEFAULT = "https://raw.githubusercontent.com/psfkpy/sessiontalk/main/plugins/codexweb"
+VERSION_RE = re.compile(r'^TOOL_VERSION = "([0-9]+(?:\.[0-9]+)*)"', re.M)
+VERSION_CHECK_S = 2.0        # 새 판 확인 상한 — 에이전트 인터넷에 raw.githubusercontent.com 이 없으면 곧바로 실패하고 넘어간다
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # 상태 폴더: 지정이 없으면 이 도구 옆 state/ — 저장소 작업 폴더라 같은 작업의 후속 메시지 사이에 남는다.
@@ -136,12 +142,56 @@ def cmd_connect(args):
     return 0
 
 
+def _vtuple(v):
+    try:
+        return tuple(int(x) for x in str(v).split("."))
+    except ValueError:
+        return ()
+
+
+def remote_version(timeout=VERSION_CHECK_S):
+    """공개 저장소(또는 SESSIONTALK_SRC)의 도구 판 — 모르면 None. 막지 않는다(짧은 상한 · 어떤 실패도 None)."""
+    if os.environ.get("SESSIONTALK_UPDATE_CHECK", "1") == "0":
+        return None
+    src = os.environ.get("SESSIONTALK_SRC") or UPDATE_SRC_DEFAULT
+    try:
+        if src.startswith("http://") or src.startswith("https://"):
+            import urllib.request
+            req = urllib.request.Request(src.rstrip("/") + "/scripts/st_codexweb.py",
+                                         headers={"Range": "bytes=0-8191", "User-Agent": "sessiontalk-codexweb/" + TOOL_VERSION})
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                head = r.read(8192).decode("utf-8", "replace")
+        else:
+            with open(os.path.join(src, "scripts", "st_codexweb.py"), encoding="utf-8") as f:
+                head = f.read(8192)
+    except Exception:
+        return None
+    m = VERSION_RE.search(head)
+    return m.group(1) if m else None
+
+
+def version_line():
+    """«도구 판 X» + (새 판이 있으면) 안내 한 줄. 새 작업은 설정 스크립트가 늘 최신을 깔므로 보통은 아무 말도 덧붙지 않는다."""
+    line = "세션톡 도구 판 %s" % TOOL_VERSION
+    rv = remote_version()
+    if rv and _vtuple(rv) > _vtuple(TOOL_VERSION):
+        line += (" — 새 판 %s 이 있습니다: 새 작업을 열면 설정 스크립트가 새 판을 깝니다"
+                 "(지금 바꾸려면 설치 한 줄을 다시 실행)" % rv)
+    return line
+
+
+def cmd_version(_args):
+    print(TOOL_VERSION)
+    return 0
+
+
 def cmd_status(_args):
     key = _key()
     if not key:
         out("세션톡: 연결되지 않음 — 세션톡 화면에서 연결 코드를 받아 «%s» 를 보내세요" % CONNECT_WORDS)
-        return 0
-    out(S.status(ENGINE, key).get("line") or "세션톡: 상태를 읽지 못했습니다")
+    else:
+        out(S.status(ENGINE, key).get("line") or "세션톡: 상태를 읽지 못했습니다")
+    out(version_line())
     return 0
 
 
@@ -341,8 +391,9 @@ def cmd_reply(args):
     return 0
 
 
-CLI = {"connect": cmd_connect, "wait": cmd_wait, "reply": cmd_reply, "status": cmd_status, "leave": cmd_leave}
-USAGE = "사용법: %s connect <연결 코드> | wait [--max-min N] [--resume] | reply <답 번호> | status | leave"
+CLI = {"connect": cmd_connect, "wait": cmd_wait, "reply": cmd_reply, "status": cmd_status, "leave": cmd_leave,
+       "version": cmd_version}
+USAGE = "사용법: %s connect <연결 코드> | wait [--max-min N] [--resume] | reply <답 번호> | status | leave | version"
 
 
 def main(argv):
