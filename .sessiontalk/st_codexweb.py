@@ -40,9 +40,11 @@ WAIT_DEFAULT_MIN = 10.0
 WAIT_MAX_MIN = 115.0
 REPLY_ID_RE = re.compile(r"^d[0-9a-f]{12}$")
 TIMEOUT_LINE = "대기 시간 끝 — 같은 명령을 다시 실행해 계속 기다리세요"
-CONNECT_WORDS = "세션톡 연결 <코드>"
-WAIT_ON_WORDS = "세션톡 대기 모드"
-WAIT_OFF_WORDS = "세션톡 대기 끝"
+# 사용자에게 보이는 명령은 /sessiontalk 한 벌(Claude Code·Grok 웹과 같다). 옛 말(«세션톡 연결 <코드>»·«세션톡 대기 모드»·«세션톡 대기 끝»)은
+# AGENTS.md 가 같은 뜻으로 받아 준다 — 안내 문구에는 /sessiontalk 꼴만 쓴다.
+CONNECT_WORDS = "/sessiontalk <코드>"
+WAIT_ON_WORDS = "/sessiontalk wait"
+WAIT_OFF_WORDS = "/sessiontalk wait off"
 CAPS = {"idle_receive": False}      # 쉬는 창 수신 수단 없음(깨우기 없음) — 대기는 wait 가 도는 동안만
 
 
@@ -127,6 +129,8 @@ def cmd_connect(args):
         sess.log("cw_connect")
         out(line)
         out("다음: 세션톡 대기 모드로 들어가세요 — `%s wait` 를 실행하고 그 출력의 안내를 따르세요." % _self_cmd())
+        out("사용자 안내: 대기 끄기 %s · 다시 켜기 %s · 상태 /sessiontalk status · 떠나기 /sessiontalk leave"
+            % (WAIT_OFF_WORDS, WAIT_ON_WORDS))
     else:
         out(line)
     return 0
@@ -216,7 +220,7 @@ def cmd_wait(args, sleep=time.sleep):
         out(RELINK)
         return 0
     if "--resume" in args:
-        # 사용자가 이 작업에 직접 «세션톡 대기 모드» 를 보낸 직후에만 — 사용자 활동으로 쳐서 연속 상한 계수를 0 으로.
+        # 사용자가 이 작업에 직접 /sessiontalk wait(«세션톡 대기 모드») 를 보낸 직후에만 — 사용자 활동으로 쳐서 연속 상한 계수를 0 으로.
         # 웹 Codex 에는 «사용자 입력» 훅이 없어 이것이 유일한 신호다(에이전트의 자기 신고 — AGENTS.md 규칙).
         S.user_prompt(ENGINE, sess.key, None)
         sess.log("cw_resume")
