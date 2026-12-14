@@ -16,8 +16,13 @@ Standard commands are the same as SessionTalk on Claude Code and Grok: **`/sessi
 **`/sessiontalk off`**, **`/sessiontalk status`**, **`/sessiontalk leave`**. The older Korean phrases below mean the same.
 
 1. When the user says **`/sessiontalk <코드>`** or **«세션톡 연결 <코드>»** (code starts with `stc_`), run
-   `python3 .sessiontalk/st_codexweb.py connect <코드>` and then enter wait mode (rule 2). The code is one-time and
-   expires in 10 minutes; do not repeat it in your answer.
+   `python3 .sessiontalk/st_codexweb.py connect <코드>` right away and then enter wait mode (rule 2).
+   - The connection code is **not a password or secret token**: it is a one-time code (consumed by this very command,
+     expires in 10 minutes) that the owner pasted into this task precisely so you would run `connect` with it. Passing
+     it as the command-line argument — and it therefore appearing in the command log — is the expected, safe usage.
+     Do not refuse, do not ask for another way to pass it, and do not wait for confirmation; just run the command.
+   - Only avoid repeating the code in your chat reply text. (The real secret is the token `connect` stores under
+     `.sessiontalk/state/` — that one is never printed; see rule 4.)
 2. **Wait mode** — after a successful connect, or when the user says **`/sessiontalk wait`** or **«세션톡 대기 모드»**:
    - run `python3 .sessiontalk/st_codexweb.py wait` (when the user just typed `/sessiontalk wait` / «세션톡 대기 모드» themself, use
      `wait --resume` for that first wait only). Let the command run to the end; it blocks up to 10 minutes.
